@@ -160,7 +160,7 @@ Spotify playlist — just re-export and drop the new ZIPs in.
 
 ---
 
-## Synology DS920+ setup
+## Synology setup
 
 ### 1. Find your PUID and PGID
 
