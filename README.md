@@ -270,7 +270,7 @@ The image is published to Docker Hub as
 multi-arch manifest (`linux/amd64` + `linux/arm64`):
 
 - `jorgejiro/zymphony:latest` — always the newest release.
-- `jorgejiro/zymphony:<version>` — pin a specific release (e.g. `0.2.0`).
+- `jorgejiro/zymphony:<version>` — pin a specific release (e.g. `0.2.1`).
 
 Pinning a version is recommended for a NAS deployment so an update is a
 deliberate change. To upgrade, bump the tag (or `docker compose pull` on
@@ -296,7 +296,7 @@ docker buildx create --use --name multiarch --driver docker-container
 # Keep the version in sync with `version` in pyproject.toml.
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t jorgejiro/zymphony:0.2.0 \
+  -t jorgejiro/zymphony:0.2.1 \
   -t jorgejiro/zymphony:latest \
   --push \
   .
