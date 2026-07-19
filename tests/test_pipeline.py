@@ -22,9 +22,7 @@ COVER_BYTES = b"\xff\xd8\xff fake cover"
 # ---------------------------------------------------------------------------
 
 
-def _make_mp3_in_zip(
-    zip_path: Path, tracks: list[str], artists: list[str] | None = None
-) -> None:
+def _make_mp3_in_zip(zip_path: Path, tracks: list[str], artists: list[str] | None = None) -> None:
     """Create a ZIP containing minimal ID3-tagged MP3 files.
 
     *artists* is a per-track artist list; when omitted every track is
@@ -33,7 +31,7 @@ def _make_mp3_in_zip(
     if artists is None:
         artists = ["Test Artist"] * len(tracks)
     with zipfile.ZipFile(zip_path, "w") as zf:
-        for name, artist in zip(tracks, artists):
+        for name, artist in zip(tracks, artists, strict=True):
             # Create a minimal ID3-only file in memory.
             buf = io.BytesIO()
             tags = ID3()
@@ -76,7 +74,8 @@ class TestProcessGroupHappyPath:
 
         part = _make_part(input_dir / f"{PLAYLIST_ID}.zip", ["01 Track.mp3"], None)
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="Various Artists",
@@ -96,7 +95,8 @@ class TestProcessGroupHappyPath:
             None,
         )
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="Various Artists",
@@ -114,7 +114,8 @@ class TestProcessGroupHappyPath:
 
         part = _make_part(input_dir / f"{PLAYLIST_ID}.zip", ["t.mp3"], None)
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(cover_url="http://cover"),
             output_dir=output_dir,
             album_artist="VA",
@@ -136,7 +137,8 @@ class TestProcessGroupHappyPath:
             None,
         )
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="Various Artists",
@@ -163,7 +165,8 @@ class TestProcessGroupHappyPath:
             artists=["Rosalía", "Rosalía"],
         )
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="Various Artists",
@@ -186,7 +189,8 @@ class TestProcessGroupHappyPath:
             artists=["Daft Punk", "Justice"],
         )
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="Various Artists",
@@ -213,7 +217,8 @@ class TestProcessGroupHappyPath:
             1,
         )
         process_group(
-            PLAYLIST_ID, [part0, part1],
+            PLAYLIST_ID,
+            [part0, part1],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="VA",
@@ -233,7 +238,8 @@ class TestProcessGroupHappyPath:
         zip_path = input_dir / f"{PLAYLIST_ID}.zip"
         part = _make_part(zip_path, ["t.mp3"], None)
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="VA",
@@ -250,7 +256,8 @@ class TestProcessGroupHappyPath:
         zip_path = input_dir / f"{PLAYLIST_ID}.zip"
         part = _make_part(zip_path, ["t.mp3"], None)
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(),
             output_dir=output_dir,
             album_artist="VA",
@@ -281,7 +288,8 @@ class TestProcessGroupEdgeCases:
         spotify = _make_spotify()
 
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=spotify,
             output_dir=output_dir,
             album_artist="VA",
@@ -305,7 +313,8 @@ class TestProcessGroupEdgeCases:
 
         with pytest.raises(RuntimeError, match="No MP3 files"):
             process_group(
-                PLAYLIST_ID, [part],
+                PLAYLIST_ID,
+                [part],
                 spotify=_make_spotify(),
                 output_dir=output_dir,
                 album_artist="VA",
@@ -324,7 +333,8 @@ class TestProcessGroupEdgeCases:
 
         with pytest.raises(RuntimeError, match="network error"):
             process_group(
-                PLAYLIST_ID, [part],
+                PLAYLIST_ID,
+                [part],
                 spotify=spotify,
                 output_dir=output_dir,
                 album_artist="VA",
@@ -346,7 +356,8 @@ class TestProcessGroupEdgeCases:
 
         with pytest.raises(RuntimeError):
             process_group(
-                PLAYLIST_ID, [part],
+                PLAYLIST_ID,
+                [part],
                 spotify=spotify,
                 output_dir=output_dir,
                 album_artist="VA",
@@ -364,7 +375,8 @@ class TestProcessGroupEdgeCases:
         spotify = _make_spotify(cover_url=None)
 
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=spotify,
             output_dir=output_dir,
             album_artist="VA",
@@ -381,7 +393,8 @@ class TestProcessGroupEdgeCases:
 
         part = _make_part(input_dir / f"{PLAYLIST_ID}.zip", ["t.mp3"], None)
         process_group(
-            PLAYLIST_ID, [part],
+            PLAYLIST_ID,
+            [part],
             spotify=_make_spotify(name='Rock: "Best of" 2024'),
             output_dir=output_dir,
             album_artist="VA",

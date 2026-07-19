@@ -1,9 +1,9 @@
 """Filename parsing, playlist ID extraction, and folder-name sanitization."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 _SPOTIFY_ID_PAT = r"[0-9A-Za-z]{22}"
 

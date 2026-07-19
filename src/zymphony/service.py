@@ -11,7 +11,7 @@ from zymphony.config import load_config
 from zymphony.notifications import Notifier, make_notifier
 from zymphony.pipeline import process_group
 from zymphony.scanner import Readiness, scan_input_dir
-from zymphony.spotify import SpotifyClient, TOKEN_FILENAME, bootstrap_auth
+from zymphony.spotify import TOKEN_FILENAME, SpotifyClient, bootstrap_auth
 
 log = logging.getLogger(__name__)
 
@@ -89,9 +89,7 @@ def _scan_cycle(
                 delete_zips=config.delete_zips_after,
             )
         except Exception as exc:
-            log.exception(
-                "Failed to process playlist %s — will retry next cycle.", playlist_id
-            )
+            log.exception("Failed to process playlist %s — will retry next cycle.", playlist_id)
             notifier.notify_failure(playlist_id=playlist_id, error=exc)
         else:
             notifier.notify_success(
@@ -127,9 +125,7 @@ def main() -> None:
 
     token_file = Path(config.config_dir) / TOKEN_FILENAME
     if not token_file.exists():
-        log.error(
-            "Spotify token not found at %s.  Run 'zymphony auth' first.", token_file
-        )
+        log.error("Spotify token not found at %s.  Run 'zymphony auth' first.", token_file)
         sys.exit(1)
 
     _run_service(config)

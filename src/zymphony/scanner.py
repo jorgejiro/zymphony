@@ -10,14 +10,14 @@ from zymphony.naming import ZipPart, group_zips
 
 class Readiness(Enum):
     READY = "ready"
-    TOO_SMALL = "too_small"    # total size below MIN_TOTAL_SIZE_MB
+    TOO_SMALL = "too_small"  # total size below MIN_TOTAL_SIZE_MB
     INCOMPLETE = "incomplete"  # size heuristic says more parts are incoming
-    UNSTABLE = "unstable"      # a part changed within STABLE_MINUTES
+    UNSTABLE = "unstable"  # a part changed within STABLE_MINUTES
 
 
 @dataclass(frozen=True)
 class PartStats:
-    size: int    # bytes
+    size: int  # bytes
     mtime: float  # Unix timestamp
 
 
@@ -83,10 +83,7 @@ def scan_input_dir(
     groups = group_zips(p for p in input_dir.iterdir() if p.is_file())
     result: dict[str, Readiness] = {}
     for playlist_id, parts in groups.items():
-        stats = [
-            PartStats(size=p.path.stat().st_size, mtime=p.path.stat().st_mtime)
-            for p in parts
-        ]
+        stats = [PartStats(size=p.path.stat().st_size, mtime=p.path.stat().st_mtime) for p in parts]
         result[playlist_id] = evaluate_group(
             parts,
             stats,

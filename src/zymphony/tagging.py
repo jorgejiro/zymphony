@@ -6,13 +6,11 @@ from pathlib import Path
 
 from mutagen.id3 import (
     ID3,
-    ID3NoHeaderError,
     TALB,
     TCMP,
-    TCOM,
-    TPOS,
     TPE2,
     TRCK,
+    ID3NoHeaderError,
 )
 
 from zymphony.naming import ZipPart

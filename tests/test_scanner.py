@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
 from zymphony.naming import ZipPart
 from zymphony.scanner import PartStats, Readiness, evaluate_group
 
@@ -17,13 +15,15 @@ _MB = 1024 * 1024
 _GB = 1024 * _MB
 
 # Default thresholds matching config defaults.
-THRESHOLD = 1000 * _MB   # 1000 MB
-MIN_TOTAL = 100 * _MB    # 100 MB
-STABLE_S = 5 * 60        # 5 minutes in seconds
-NOW = 1_000_000.0        # arbitrary fixed timestamp
+THRESHOLD = 1000 * _MB  # 1000 MB
+MIN_TOTAL = 100 * _MB  # 100 MB
+STABLE_S = 5 * 60  # 5 minutes in seconds
+NOW = 1_000_000.0  # arbitrary fixed timestamp
 
 
-def _part(part_index: int | None, *, size: int, age_s: float = STABLE_S + 1) -> tuple[ZipPart, PartStats]:
+def _part(
+    part_index: int | None, *, size: int, age_s: float = STABLE_S + 1
+) -> tuple[ZipPart, PartStats]:
     """Build a (ZipPart, PartStats) pair. age_s is seconds since last modification."""
     name = f"{PLAYLIST_ID}.zip" if part_index is None else f"{part_index:02d}. {PLAYLIST_ID}.zip"
     zp = ZipPart(path=Path(name), playlist_id=PLAYLIST_ID, part_index=part_index)
@@ -38,7 +38,7 @@ def _eval(
     min_total: int = MIN_TOTAL,
     stable_s: float = STABLE_S,
 ) -> Readiness:
-    parts, stats = zip(*pairs) if pairs else ([], [])
+    parts, stats = zip(*pairs, strict=True) if pairs else ([], [])
     return evaluate_group(
         list(parts),
         list(stats),
@@ -73,7 +73,7 @@ class TestEdgeCases:
     def test_unstable_check_fires_before_size_heuristic(self):
         # Even if the size heuristic would say INCOMPLETE, unstable takes priority.
         pairs = [
-            _part(1, size=_GB, age_s=STABLE_S + 10),   # stable intermediate
+            _part(1, size=_GB, age_s=STABLE_S + 10),  # stable intermediate
             _part(2, size=500 * _MB, age_s=STABLE_S - 1),  # unstable last
         ]
         assert _eval(pairs) == Readiness.UNSTABLE
@@ -190,7 +190,7 @@ class TestMultiPartPlaylists:
         # None-index part acts as the first (intermediate) part.
         # It's above threshold, so the group is READY.
         pairs = [
-            _part(None, size=_GB),   # sorts as index 0
+            _part(None, size=_GB),  # sorts as index 0
             _part(1, size=300 * _MB),
         ]
         assert _eval(pairs) == Readiness.READY

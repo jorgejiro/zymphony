@@ -1,22 +1,18 @@
 """Tests for zymphony.tagging: apply_tags, save_cover, collect_mp3s, extract_parts."""
 
-import io
 import zipfile
 from pathlib import Path
 
-import pytest
 from mutagen.id3 import (
     APIC,
     COMM,
     ID3,
     TALB,
-    TCMP,
     TCOM,
     TIT2,
-    TPOS,
     TPE1,
     TPE2,
-    TRCK,
+    TPOS,
     TYER,
 )
 
@@ -70,7 +66,13 @@ def _read_tags(path: Path) -> ID3:
 class TestApplyTagsWrittenFields:
     def test_album_is_set(self, tmp_path):
         mp3 = _make_mp3(tmp_path / "t.mp3")
-        apply_tags(mp3, album="My Playlist", album_artist="Various Artists", track_number=1, total_tracks=10)
+        apply_tags(
+            mp3,
+            album="My Playlist",
+            album_artist="Various Artists",
+            track_number=1,
+            total_tracks=10,
+        )
         assert str(_read_tags(mp3)["TALB"]) == "My Playlist"
 
     def test_albumartist_is_set(self, tmp_path):

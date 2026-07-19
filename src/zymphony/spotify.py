@@ -56,10 +56,7 @@ def bootstrap_auth(config, *, force: bool = False) -> None:
         if cached:
             token_file = _token_path(config.config_dir)
             log.info("Spotify token already present at %s", token_file)
-            print(
-                f"Token already present at {token_file}.\n"
-                "Pass --force to re-authorize."
-            )
+            print(f"Token already present at {token_file}.\n" "Pass --force to re-authorize.")
             return
 
     auth_url = oauth.get_authorize_url()
@@ -81,8 +78,7 @@ def bootstrap_auth(config, *, force: bool = False) -> None:
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.end_headers()
                     self.wfile.write(
-                        b"<h2>Authorization successful!"
-                        b" You can close this window.</h2>"
+                        b"<h2>Authorization successful!" b" You can close this window.</h2>"
                     )
                     done.set()
                     return
@@ -130,8 +126,7 @@ class SpotifyClient:
         token_file = _token_path(config.config_dir)
         if not token_file.exists():
             raise FileNotFoundError(
-                f"Spotify token not found at {token_file}.  "
-                "Run 'zymphony auth' first."
+                f"Spotify token not found at {token_file}.  " "Run 'zymphony auth' first."
             )
         # Verify readability before handing to spotipy; an unreadable token
         # causes spotipy to silently fall back to interactive auth (which fails
@@ -206,7 +201,8 @@ class SpotifyClient:
         except SpotifyException as exc:
             log.warning(
                 "Could not fetch cover for playlist %s (%s) — skipping.",
-                playlist_id, exc,
+                playlist_id,
+                exc,
             )
             return None
 

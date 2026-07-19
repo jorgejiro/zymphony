@@ -80,20 +80,16 @@ class TestDiscordNotifier:
         mock_post.return_value = MagicMock(raise_for_status=MagicMock())
         DiscordNotifier(WEBHOOK).notify_failure(playlist_id="pid", error=RuntimeError())
         values = {
-            f["name"]: f["value"]
-            for f in mock_post.call_args.kwargs["json"]["embeds"][0]["fields"]
+            f["name"]: f["value"] for f in mock_post.call_args.kwargs["json"]["embeds"][0]["fields"]
         }
         assert values["Error"] == "RuntimeError"
 
     @patch("zymphony.notifications.requests.post")
     def test_truncates_very_long_error(self, mock_post):
         mock_post.return_value = MagicMock(raise_for_status=MagicMock())
-        DiscordNotifier(WEBHOOK).notify_failure(
-            playlist_id="pid", error=RuntimeError("x" * 5000)
-        )
+        DiscordNotifier(WEBHOOK).notify_failure(playlist_id="pid", error=RuntimeError("x" * 5000))
         error_value = {
-            f["name"]: f["value"]
-            for f in mock_post.call_args.kwargs["json"]["embeds"][0]["fields"]
+            f["name"]: f["value"] for f in mock_post.call_args.kwargs["json"]["embeds"][0]["fields"]
         }["Error"]
         assert len(error_value) <= 1600
         assert error_value.endswith("…")
@@ -111,6 +107,4 @@ class TestDiscordNotifier:
         resp = MagicMock()
         resp.raise_for_status.side_effect = RuntimeError("404")
         mock_post.return_value = resp
-        DiscordNotifier(WEBHOOK).notify_failure(
-            playlist_id="pid", error=RuntimeError("boom")
-        )
+        DiscordNotifier(WEBHOOK).notify_failure(playlist_id="pid", error=RuntimeError("boom"))

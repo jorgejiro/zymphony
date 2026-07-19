@@ -2,9 +2,7 @@
 
 from pathlib import Path
 
-import pytest
-
-from zymphony.naming import ZipPart, extract_playlist_id, group_zips, sanitize_folder_name
+from zymphony.naming import extract_playlist_id, group_zips, sanitize_folder_name
 
 # A valid Spotify playlist ID used throughout the tests.
 VALID_ID = "7EAqBCOVkDZcbccjxZmgjp"
@@ -109,37 +107,45 @@ class TestGroupZips:
 
     def test_multi_part_sorted_by_index(self):
         # Supply in reverse order to confirm sorting.
-        paths = self._make_paths([
-            f"02. {VALID_ID}.zip",
-            f"00. {VALID_ID}.zip",
-            f"01. {VALID_ID}.zip",
-        ])
+        paths = self._make_paths(
+            [
+                f"02. {VALID_ID}.zip",
+                f"00. {VALID_ID}.zip",
+                f"01. {VALID_ID}.zip",
+            ]
+        )
         groups = group_zips(paths)
         indices = [p.part_index for p in groups[VALID_ID]]
         assert indices == [0, 1, 2]
 
     def test_two_different_playlists(self):
-        paths = self._make_paths([
-            f"00. {VALID_ID}.zip",
-            f"00. {OTHER_ID}.zip",
-        ])
+        paths = self._make_paths(
+            [
+                f"00. {VALID_ID}.zip",
+                f"00. {OTHER_ID}.zip",
+            ]
+        )
         groups = group_zips(paths)
         assert set(groups.keys()) == {VALID_ID, OTHER_ID}
 
     def test_non_zip_files_ignored(self):
-        paths = self._make_paths([
-            f"{VALID_ID}.mp3",
-            f"{VALID_ID}.zip",
-            "cover.jpg",
-        ])
+        paths = self._make_paths(
+            [
+                f"{VALID_ID}.mp3",
+                f"{VALID_ID}.zip",
+                "cover.jpg",
+            ]
+        )
         groups = group_zips(paths)
         assert list(groups.keys()) == [VALID_ID]
 
     def test_unrecognized_zip_names_skipped(self):
-        paths = self._make_paths([
-            "random_archive.zip",
-            f"{VALID_ID}.zip",
-        ])
+        paths = self._make_paths(
+            [
+                "random_archive.zip",
+                f"{VALID_ID}.zip",
+            ]
+        )
         groups = group_zips(paths)
         assert list(groups.keys()) == [VALID_ID]
 
@@ -159,10 +165,12 @@ class TestGroupZips:
     def test_none_part_index_sorts_before_explicit_zero(self):
         # A bare-ID zip (None index) and a prefixed-00 zip should both sort to
         # the front. Since both become key=0, the original stable order is kept.
-        paths = self._make_paths([
-            f"01. {VALID_ID}.zip",
-            f"{VALID_ID}.zip",       # part_index = None → sorts as 0
-        ])
+        paths = self._make_paths(
+            [
+                f"01. {VALID_ID}.zip",
+                f"{VALID_ID}.zip",  # part_index = None → sorts as 0
+            ]
+        )
         groups = group_zips(paths)
         assert groups[VALID_ID][0].part_index is None
         assert groups[VALID_ID][1].part_index == 1

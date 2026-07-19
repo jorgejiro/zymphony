@@ -51,7 +51,9 @@ def process_group(
     dest_dir = output_dir / folder_name
 
     if dest_dir.exists():
-        log.info("Output folder already exists: %s — removing to replace with updated content.", dest_dir)
+        log.info(
+            "Output folder already exists: %s — removing to replace with updated content.", dest_dir
+        )
         shutil.rmtree(dest_dir)
 
     with tempfile.TemporaryDirectory(prefix="zymphony_") as tmpdir:
@@ -61,9 +63,7 @@ def process_group(
         mp3s = collect_mp3s(tmp, parts)
 
         if not mp3s:
-            raise RuntimeError(
-                f"No MP3 files found in any ZIP for playlist {playlist_id}"
-            )
+            raise RuntimeError(f"No MP3 files found in any ZIP for playlist {playlist_id}")
 
         total = len(mp3s)
         effective_artist = resolve_album_artist(mp3s, album_artist)
