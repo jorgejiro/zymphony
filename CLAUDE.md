@@ -145,6 +145,26 @@ Definir y documentar al menos:
   tokens y ficheros de prueba grandes.
 - No registrar tokens ni secretos en los logs.
 
+## Proceso de release (SIEMPRE al publicar una versión)
+
+Cada vez que se publique una versión nueva, seguir estos pasos y **no omitir
+la creación de la release en GitHub**:
+
+1. Subir `version` en `pyproject.toml` (semver; el proyecto va por `0.x`) y
+   actualizar las referencias de versión en `README.md`.
+2. Commit + push a `main`.
+3. Crear un **tag git anotado** `vX.Y.Z` en el commit del release y empujarlo
+   (`git tag -a vX.Y.Z -m ... && git push origin vX.Y.Z`). Los tags deben
+   cuadrar con `pyproject.toml` y con los tags de Docker Hub.
+4. Construir y publicar la imagen multi-arch en Docker Hub
+   (`jorgejiro/zymphony:X.Y.Z` + `latest`, `linux/amd64` + `linux/arm64`).
+5. **Crear la release en GitHub** con `gh release create vX.Y.Z` incluyendo un
+   changelog de los cambios principales (Highlights/Changes) y el enlace de
+   comparación `compare/vPREV...vX.Y.Z`. Marcar la más reciente como `--latest`.
+
+El objetivo es que la página de Releases refleje cada versión publicada con su
+changelog, en paralelo a los tags de Docker Hub.
+
 ## Cómo abordar el trabajo
 
 Trabaja en incrementos pequeños y verificables. Orden sugerido:
