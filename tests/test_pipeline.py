@@ -1,11 +1,12 @@
 """Tests for zymphony.pipeline: process_group orchestration."""
 
+import io
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from mutagen.id3 import ID3, TALB, TIT2, TPE1
+from mutagen.id3 import ID3, TIT2, TPE1
 
 from zymphony.naming import ZipPart
 from zymphony.pipeline import process_group
@@ -26,8 +27,6 @@ def _make_mp3_in_zip(zip_path: Path, tracks: list[str]) -> None:
     with zipfile.ZipFile(zip_path, "w") as zf:
         for name in tracks:
             # Create a minimal ID3-only file in memory.
-            import io
-            from mutagen.id3 import ID3
             buf = io.BytesIO()
             tags = ID3()
             tags.add(TIT2(encoding=3, text=name.replace(".mp3", "")))
@@ -41,7 +40,9 @@ def _make_part(zip_path: Path, tracks: list[str], part_index: int | None) -> Zip
     return ZipPart(path=zip_path, playlist_id=PLAYLIST_ID, part_index=part_index)
 
 
-def _make_spotify(*, name: str = PLAYLIST_NAME, cover_url: str | None = "http://cover") -> MagicMock:
+def _make_spotify(
+    *, name: str = PLAYLIST_NAME, cover_url: str | None = "http://cover"
+) -> MagicMock:
     client = MagicMock()
     client.get_playlist_info.return_value = PlaylistInfo(name=name, cover_url=cover_url)
     client.download_cover.return_value = COVER_BYTES
@@ -204,15 +205,19 @@ class TestProcessGroupHappyPath:
 
 
 class TestProcessGroupEdgeCases:
-    def test_skips_if_output_folder_exists(self, tmp_path):
+    def test_replaces_existing_output_folder(self, tmp_path):
         input_dir = tmp_path / "input"
         input_dir.mkdir()
         output_dir = tmp_path / "output"
         output_dir.mkdir()
-        (output_dir / PLAYLIST_NAME).mkdir()
+        # A previous run left a folder with stale content.
+        existing = output_dir / PLAYLIST_NAME
+        existing.mkdir()
+        stale = existing / "stale-old-track.mp3"
+        stale.write_text("outdated")
 
         zip_path = input_dir / f"{PLAYLIST_ID}.zip"
-        part = _make_part(zip_path, ["t.mp3"], None)
+        part = _make_part(zip_path, ["fresh.mp3"], None)
         spotify = _make_spotify()
 
         process_group(
@@ -222,8 +227,10 @@ class TestProcessGroupEdgeCases:
             album_artist="VA",
             delete_zips=False,
         )
-        # get_playlist_info was called to derive folder name, but no further work.
-        spotify.download_cover.assert_not_called()
+        # Stale content is gone; the folder is rebuilt from the new ZIP.
+        assert not stale.exists()
+        assert (existing / "fresh.mp3").exists()
+        spotify.download_cover.assert_called_once()
 
     def test_raises_when_zip_has_no_mp3s(self, tmp_path):
         input_dir = tmp_path / "input"

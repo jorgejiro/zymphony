@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from spotipy.exceptions import SpotifyException
 
 from zymphony.spotify import PlaylistInfo, SpotifyClient
 
@@ -61,49 +62,69 @@ def _make_client(tmp_path: Path) -> SpotifyClient:
 class TestGetPlaylistInfo:
     def test_returns_name_and_cover_url(self, tmp_path):
         client = _make_client(tmp_path)
-        client._sp.playlist.return_value = {
-            "name": "My Playlist",
-            "images": [{"url": COVER_URL, "width": 640, "height": 640}],
-        }
+        client._sp._get.return_value = {"name": "My Playlist"}
+        client._sp.playlist_cover_image.return_value = [
+            {"url": COVER_URL, "width": 640, "height": 640}
+        ]
         info = client.get_playlist_info(PLAYLIST_ID)
         assert info.name == "My Playlist"
         assert info.cover_url == COVER_URL
 
     def test_uses_first_image_largest_first(self, tmp_path):
         client = _make_client(tmp_path)
-        client._sp.playlist.return_value = {
-            "name": "P",
-            "images": [
-                {"url": "https://big.example.com", "width": 640},
-                {"url": "https://small.example.com", "width": 300},
-            ],
-        }
+        client._sp._get.return_value = {"name": "P"}
+        client._sp.playlist_cover_image.return_value = [
+            {"url": "https://big.example.com", "width": 640},
+            {"url": "https://small.example.com", "width": 300},
+        ]
         info = client.get_playlist_info(PLAYLIST_ID)
         assert info.cover_url == "https://big.example.com"
 
     def test_cover_url_none_when_images_empty(self, tmp_path):
         client = _make_client(tmp_path)
-        client._sp.playlist.return_value = {"name": "P", "images": []}
+        client._sp._get.return_value = {"name": "P"}
+        client._sp.playlist_cover_image.return_value = []
         info = client.get_playlist_info(PLAYLIST_ID)
         assert info.cover_url is None
 
-    def test_cover_url_none_when_images_key_missing(self, tmp_path):
+    def test_cover_url_none_when_images_endpoint_returns_none(self, tmp_path):
         client = _make_client(tmp_path)
-        client._sp.playlist.return_value = {"name": "P"}
+        client._sp._get.return_value = {"name": "P"}
+        client._sp.playlist_cover_image.return_value = None
         info = client.get_playlist_info(PLAYLIST_ID)
         assert info.cover_url is None
 
-    def test_requests_only_name_and_images_fields(self, tmp_path):
+    def test_uses_dedicated_name_and_cover_endpoints(self, tmp_path):
         client = _make_client(tmp_path)
-        client._sp.playlist.return_value = {"name": "P", "images": []}
+        client._sp._get.return_value = {"name": "P"}
+        client._sp.playlist_cover_image.return_value = []
         client.get_playlist_info(PLAYLIST_ID)
-        client._sp.playlist.assert_called_once_with(PLAYLIST_ID, fields="name,images")
+        client._sp._get.assert_called_once_with(f"playlists/{PLAYLIST_ID}", fields="name")
+        client._sp.playlist_cover_image.assert_called_once_with(PLAYLIST_ID)
 
     def test_returns_playlist_info_dataclass(self, tmp_path):
         client = _make_client(tmp_path)
-        client._sp.playlist.return_value = {"name": "X", "images": []}
+        client._sp._get.return_value = {"name": "X"}
+        client._sp.playlist_cover_image.return_value = []
         info = client.get_playlist_info(PLAYLIST_ID)
         assert isinstance(info, PlaylistInfo)
+
+    def test_falls_back_to_oembed_name_on_404(self, tmp_path):
+        client = _make_client(tmp_path)
+        client._sp._get.side_effect = SpotifyException(404, -1, "not found")
+        client._sp.playlist_cover_image.return_value = []
+        with patch("zymphony.spotify.requests.get") as mock_get:
+            mock_get.return_value.json.return_value = {"title": "Los 90 España"}
+            mock_get.return_value.raise_for_status = MagicMock()
+            info = client.get_playlist_info(PLAYLIST_ID)
+        assert info.name == "Los 90 España"
+
+    def test_cover_none_when_images_endpoint_raises(self, tmp_path):
+        client = _make_client(tmp_path)
+        client._sp._get.return_value = {"name": "P"}
+        client._sp.playlist_cover_image.side_effect = SpotifyException(404, -1, "nope")
+        info = client.get_playlist_info(PLAYLIST_ID)
+        assert info.cover_url is None
 
 
 # ---------------------------------------------------------------------------
