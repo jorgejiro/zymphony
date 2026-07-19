@@ -7,10 +7,13 @@ automatically converts them into well-tagged music compilations ready for
 **What it does for each playlist:**
 
 1. Detects when all ZIP parts have finished downloading (size + stability heuristic).
-2. Fetches the playlist name and cover art from the Spotify API.
+2. Fetches the playlist name and cover art from the Spotify API (with fallbacks
+   for editorial/regional playlists — see [Playlist metadata](#playlist-metadata--editorial-playlists)).
 3. Extracts all ZIPs, tags every MP3 (`album`, `albumartist`, `tracknumber`, `compilation`)
    and writes `cover.jpg` to the output folder.
 4. Moves the result to your music library and deletes the source ZIPs.
+5. Optionally sends a [Discord notification](#discord-notifications-optional) on
+   success or failure.
 
 ---
 
@@ -134,6 +137,29 @@ continues normally.
 
 ---
 
+## Playlist metadata & editorial playlists
+
+Zymphony fetches the playlist **name** and **cover** separately so that
+Spotify's editorial and regional playlists (e.g. *"Los 90 España"*) work even
+though their authenticated Web API endpoint returns `404`:
+
+- **Name** — the authenticated Web API is tried first (this is what makes
+  private playlists work). If it returns `404`, Zymphony falls back to
+  Spotify's public **oEmbed** endpoint. If both fail, the playlist ID is used
+  as the album name so processing never blocks.
+- **Cover** — always fetched from the dedicated `/images` endpoint, which works
+  for editorial playlists even when the main endpoint rejects the request. If
+  no cover is available, the tracks are still tagged and moved (no `cover.jpg`).
+
+### Re-downloading a playlist
+
+If a playlist is exported and dropped into `/input` again, Zymphony **replaces**
+the existing output folder with the freshly processed content instead of
+skipping it. This lets you refresh a compilation after adding tracks to the
+Spotify playlist — just re-export and drop the new ZIPs in.
+
+---
+
 ## Synology DS920+ setup
 
 ### 1. Find your PUID and PGID
@@ -237,6 +263,21 @@ docker compose up -d
 
 ---
 
+## Image tags
+
+The image is published to Docker Hub as
+[`jorgejiro/zymphony`](https://hub.docker.com/r/jorgejiro/zymphony) as a
+multi-arch manifest (`linux/amd64` + `linux/arm64`):
+
+- `jorgejiro/zymphony:latest` — always the newest release.
+- `jorgejiro/zymphony:<version>` — pin a specific release (e.g. `0.2.0`).
+
+Pinning a version is recommended for a NAS deployment so an update is a
+deliberate change. To upgrade, bump the tag (or `docker compose pull` on
+`latest`) and recreate the container.
+
+---
+
 ## Building the image
 
 ### Local build (single arch)
@@ -251,9 +292,11 @@ docker build -t zymphony:latest .
 # One-time setup of a multi-arch builder
 docker buildx create --use --name multiarch --driver docker-container
 
-# Build and push both architectures in one step
+# Build and push both architectures, tagging the version and `latest` together.
+# Keep the version in sync with `version` in pyproject.toml.
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
+  -t jorgejiro/zymphony:0.2.0 \
   -t jorgejiro/zymphony:latest \
   --push \
   .
@@ -286,6 +329,12 @@ is a valid ID3v2.3/2.4 MP3.
 **A playlist fails repeatedly and I want to retry from scratch.**
 The ZIPs are not deleted on failure — just restart the service or wait for the
 next scan cycle. No manual cleanup is needed.
+
+**Discord notifications don't arrive.**
+Check that `DISCORD_WEBHOOK_URL` is set and correct. Delivery is best-effort, so
+a bad URL or an unreachable Discord only produces a `WARNING` in the logs and
+never blocks processing — enable `LOG_LEVEL=DEBUG` and look for
+`Failed to send Discord notification`.
 
 ---
 
