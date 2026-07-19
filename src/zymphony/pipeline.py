@@ -3,6 +3,7 @@
 import logging
 import shutil
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from zymphony.naming import ZipPart, sanitize_folder_name
@@ -10,6 +11,12 @@ from zymphony.spotify import SpotifyClient
 from zymphony.tagging import apply_tags, collect_mp3s, extract_parts, save_cover
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ProcessResult:
+    playlist_name: str
+    track_count: int
 
 
 def process_group(
@@ -20,11 +27,12 @@ def process_group(
     output_dir: Path,
     album_artist: str,
     delete_zips: bool,
-) -> None:
+) -> ProcessResult:
     """Process a complete ZIP group end-to-end.
 
     Steps: fetch metadata → extract → tag → move to output → (delete ZIPs).
 
+    Returns a :class:`ProcessResult` with the playlist name and track count.
     On any failure the exception propagates unchanged and ZIPs are never
     deleted, so the group is retried on the next scan cycle.
     """
@@ -85,3 +93,5 @@ def process_group(
             part.path.unlink(missing_ok=True)
             log.debug("Deleted source ZIP: %s", part.path.name)
         log.info("Deleted %d source ZIP(s).", len(parts))
+
+    return ProcessResult(playlist_name=info.name, track_count=total)

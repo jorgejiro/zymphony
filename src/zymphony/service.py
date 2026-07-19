@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event
 
 from zymphony.config import load_config
+from zymphony.notifications import Notifier, make_notifier
 from zymphony.pipeline import process_group
 from zymphony.scanner import Readiness, scan_input_dir
 from zymphony.spotify import SpotifyClient, TOKEN_FILENAME, bootstrap_auth
@@ -17,6 +18,7 @@ log = logging.getLogger(__name__)
 
 def _run_service(config) -> None:
     spotify = SpotifyClient(config)
+    notifier = make_notifier(config)
 
     stop = Event()
 
@@ -38,13 +40,19 @@ def _run_service(config) -> None:
     )
 
     while not stop.is_set():
-        _scan_cycle(config, spotify, input_dir, output_dir)
+        _scan_cycle(config, spotify, notifier, input_dir, output_dir)
         stop.wait(config.scan_interval_seconds)
 
     log.info("Service stopped.")
 
 
-def _scan_cycle(config, spotify: SpotifyClient, input_dir: Path, output_dir: Path) -> None:
+def _scan_cycle(
+    config,
+    spotify: SpotifyClient,
+    notifier: Notifier,
+    input_dir: Path,
+    output_dir: Path,
+) -> None:
     log.debug("Starting scan cycle.")
     try:
         verdicts = scan_input_dir(
@@ -72,7 +80,7 @@ def _scan_cycle(config, spotify: SpotifyClient, input_dir: Path, output_dir: Pat
 
         parts = groups[playlist_id]
         try:
-            process_group(
+            result = process_group(
                 playlist_id,
                 parts,
                 spotify=spotify,
@@ -80,9 +88,16 @@ def _scan_cycle(config, spotify: SpotifyClient, input_dir: Path, output_dir: Pat
                 album_artist=config.album_artist,
                 delete_zips=config.delete_zips_after,
             )
-        except Exception:
+        except Exception as exc:
             log.exception(
                 "Failed to process playlist %s — will retry next cycle.", playlist_id
+            )
+            notifier.notify_failure(playlist_id=playlist_id, error=exc)
+        else:
+            notifier.notify_success(
+                playlist_id=playlist_id,
+                playlist_name=result.playlist_name,
+                track_count=result.track_count,
             )
 
 

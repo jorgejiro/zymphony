@@ -22,6 +22,7 @@ class Config:
     input_dir: str
     output_dir: str
     config_dir: str
+    discord_webhook_url: str
 
 
 def load_config() -> Config:
@@ -57,4 +58,5 @@ def load_config() -> Config:
         input_dir=os.environ.get("INPUT_DIR", "/input"),
         output_dir=os.environ.get("OUTPUT_DIR", "/output"),
         config_dir=os.environ.get("CONFIG_DIR", "/config"),
+        discord_webhook_url=os.environ.get("DISCORD_WEBHOOK_URL", ""),
     )

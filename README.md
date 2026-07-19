@@ -114,6 +114,23 @@ Open the printed URL in your browser, authorize, and the token is saved.
 | `INPUT_DIR` | `/input` | Directory to watch for ZIP files |
 | `OUTPUT_DIR` | `/output` | Navidrome music library root |
 | `CONFIG_DIR` | `/config` | Persistent config directory (Spotify token) |
+| `DISCORD_WEBHOOK_URL` | *(empty)* | Discord webhook for success/failure notifications; leave empty to disable |
+
+---
+
+## Discord notifications (optional)
+
+Get a notification in Discord every time a compilation is added or a group
+fails to process.
+
+1. In your Discord server, open **Server Settings → Integrations → Webhooks**.
+2. Click **New Webhook**, pick the target channel, and **Copy Webhook URL**.
+3. Set `DISCORD_WEBHOOK_URL` to that URL in your `docker-compose.yml` (or `-e`
+   flag) and restart the container.
+
+Leave the variable empty to disable notifications entirely. Delivery is
+best-effort: if Discord is unreachable the failure is logged and processing
+continues normally.
 
 ---
 

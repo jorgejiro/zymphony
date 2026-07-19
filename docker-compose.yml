@@ -23,6 +23,9 @@ services:
       - DELETE_ZIPS_AFTER=true       # delete source ZIPs after successful processing
       - LOG_LEVEL=INFO
 
+      # --- Notifications (optional) ---
+      - DISCORD_WEBHOOK_URL=         # Discord webhook URL; empty disables notifications
+
     volumes:
       - /path/to/downloads:/input    # directory where ZIP files are dropped
       - /path/to/music:/output       # Navidrome music library root

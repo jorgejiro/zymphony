@@ -39,6 +39,8 @@ intervención manual una vez configurado.
 - `pipeline` — orquesta el procesado de un grupo de principio a fin.
 - `service` — bucle principal con intervalo configurable y manejo de señales.
 - `config` — carga de variables de entorno con valores por defecto.
+- `notifications` — envío opcional de avisos (éxito/fallo) a un webhook de
+  Discord; no-op si `DISCORD_WEBHOOK_URL` está vacío.
 
 ## 4. Extracción del ID de playlist
 
@@ -149,3 +151,17 @@ copiar el token resultante a `/config` del NAS. Recomendado: bootstrap en el Mac
 4. Mecanismo de bootstrap OAuth en el NAS vs en el Mac.
 5. ¿Registro persistente de IDs procesados para idempotencia, o basta con que
    los ZIPs se borren tras éxito?
+
+## 12. Notificaciones (Discord)
+
+Aviso opcional tras procesar cada grupo, configurado con `DISCORD_WEBHOOK_URL`
+(vacío = desactivado). El módulo `notifications` expone una factoría
+`make_notifier(config)` que devuelve un `DiscordNotifier` o un `Notifier` no-op.
+
+- **Éxito:** embed verde con nombre de la playlist, número de pistas e ID.
+- **Fallo:** embed rojo con el ID y el mensaje de error (truncado).
+
+El envío es best-effort: cualquier error de red o estado HTTP se captura y se
+registra, nunca interrumpe ni tumba el pipeline. `service._scan_cycle` decide
+qué notificar según el resultado de `process_group` (que ahora devuelve un
+`ProcessResult` con nombre y número de pistas) o la excepción capturada.
