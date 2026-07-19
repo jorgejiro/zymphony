@@ -51,6 +51,46 @@ def collect_mp3s(dest_dir: Path, parts: list[ZipPart]) -> list[Path]:
     return mp3s
 
 
+def _read_artist(mp3_path: Path) -> str | None:
+    """Return the track artist (``TPE1``) of *mp3_path*, or ``None`` if absent.
+
+    Multiple ``TPE1`` values are joined with ``"; "``.  Whitespace-only or
+    missing artists yield ``None``.
+    """
+    try:
+        tags = ID3(str(mp3_path))
+    except ID3NoHeaderError:
+        return None
+
+    frame = tags.get("TPE1")
+    if frame is None:
+        return None
+
+    text = "; ".join(str(t).strip() for t in frame.text if str(t).strip())
+    return text or None
+
+
+def resolve_album_artist(mp3s: list[Path], default: str) -> str:
+    """Choose the album artist for a group of tracks.
+
+    If every track shares the same artist (``TPE1``, compared case- and
+    whitespace-insensitively), that shared artist is returned using the
+    original spelling of the first track.  Otherwise — including when any
+    track lacks an artist — *default* (e.g. ``"Various Artists"``) is used.
+    """
+    if not mp3s:
+        return default
+
+    artists = [_read_artist(mp3) for mp3 in mp3s]
+    if any(a is None for a in artists):
+        return default
+
+    keys = {a.casefold() for a in artists}
+    if len(keys) == 1:
+        return artists[0]
+    return default
+
+
 def apply_tags(
     mp3_path: Path,
     *,

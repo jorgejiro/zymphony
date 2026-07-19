@@ -82,7 +82,11 @@ lleva >5 min sin cambiar y no llegan más partes, se asume completa.
 
 Confirmados:
 - `album` = nombre de la playlist.
-- `albumartist` = `ALBUM_ARTIST` (por defecto "Various Artists").
+- `albumartist` = `ALBUM_ARTIST` (por defecto "Various Artists"), **salvo** que
+  todas las pistas del grupo compartan el mismo artista (`TPE1`, comparado sin
+  distinguir mayúsculas/minúsculas ni espacios sobrantes): en ese caso se
+  conserva ese artista (con la grafía de la primera pista). Si alguna pista no
+  tiene artista, se usa el valor por defecto.
 - `compilation` / `TCMP` = 1.
 - `tracknumber` = correlativo global 1..N (orden: parte `NN`, luego alfabético
   dentro de la parte).

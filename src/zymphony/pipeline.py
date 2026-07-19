@@ -8,7 +8,13 @@ from pathlib import Path
 
 from zymphony.naming import ZipPart, sanitize_folder_name
 from zymphony.spotify import SpotifyClient
-from zymphony.tagging import apply_tags, collect_mp3s, extract_parts, save_cover
+from zymphony.tagging import (
+    apply_tags,
+    collect_mp3s,
+    extract_parts,
+    resolve_album_artist,
+    save_cover,
+)
 
 log = logging.getLogger(__name__)
 
@@ -60,12 +66,18 @@ def process_group(
             )
 
         total = len(mp3s)
+        effective_artist = resolve_album_artist(mp3s, album_artist)
+        if effective_artist != album_artist:
+            log.info(
+                "All tracks share artist %r — using it as album artist.",
+                effective_artist,
+            )
         log.info("Tagging %d tracks as album %r", total, info.name)
         for i, mp3 in enumerate(mp3s, 1):
             apply_tags(
                 mp3,
                 album=info.name,
-                album_artist=album_artist,
+                album_artist=effective_artist,
                 track_number=i,
                 total_tracks=total,
             )

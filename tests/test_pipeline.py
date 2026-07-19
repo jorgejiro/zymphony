@@ -22,21 +22,34 @@ COVER_BYTES = b"\xff\xd8\xff fake cover"
 # ---------------------------------------------------------------------------
 
 
-def _make_mp3_in_zip(zip_path: Path, tracks: list[str]) -> None:
-    """Create a ZIP containing minimal ID3-tagged MP3 files."""
+def _make_mp3_in_zip(
+    zip_path: Path, tracks: list[str], artists: list[str] | None = None
+) -> None:
+    """Create a ZIP containing minimal ID3-tagged MP3 files.
+
+    *artists* is a per-track artist list; when omitted every track is
+    tagged with ``"Test Artist"``.
+    """
+    if artists is None:
+        artists = ["Test Artist"] * len(tracks)
     with zipfile.ZipFile(zip_path, "w") as zf:
-        for name in tracks:
+        for name, artist in zip(tracks, artists):
             # Create a minimal ID3-only file in memory.
             buf = io.BytesIO()
             tags = ID3()
             tags.add(TIT2(encoding=3, text=name.replace(".mp3", "")))
-            tags.add(TPE1(encoding=3, text="Test Artist"))
+            tags.add(TPE1(encoding=3, text=artist))
             tags.save(buf, v2_version=3)
             zf.writestr(name, buf.getvalue())
 
 
-def _make_part(zip_path: Path, tracks: list[str], part_index: int | None) -> ZipPart:
-    _make_mp3_in_zip(zip_path, tracks)
+def _make_part(
+    zip_path: Path,
+    tracks: list[str],
+    part_index: int | None,
+    artists: list[str] | None = None,
+) -> ZipPart:
+    _make_mp3_in_zip(zip_path, tracks, artists)
     return ZipPart(path=zip_path, playlist_id=PLAYLIST_ID, part_index=part_index)
 
 
@@ -132,9 +145,56 @@ class TestProcessGroupHappyPath:
         dest = output_dir / PLAYLIST_NAME
         tags = ID3(str(dest / "01 Track.mp3"))
         assert str(tags["TALB"]) == PLAYLIST_NAME
-        assert str(tags["TPE2"]) == "Various Artists"
+        # Both tracks share "Test Artist", so it is kept as album artist.
+        assert str(tags["TPE2"]) == "Test Artist"
         assert str(tags["TRCK"]) == "1/2"
         assert str(tags["TCMP"]) == "1"
+
+    def test_uniform_artist_is_kept_as_album_artist(self, tmp_path):
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+        output_dir = tmp_path / "output"
+        output_dir.mkdir()
+
+        part = _make_part(
+            input_dir / f"{PLAYLIST_ID}.zip",
+            ["01 A.mp3", "02 B.mp3"],
+            None,
+            artists=["Rosalía", "Rosalía"],
+        )
+        process_group(
+            PLAYLIST_ID, [part],
+            spotify=_make_spotify(),
+            output_dir=output_dir,
+            album_artist="Various Artists",
+            delete_zips=False,
+        )
+        dest = output_dir / PLAYLIST_NAME
+        assert str(ID3(str(dest / "01 A.mp3"))["TPE2"]) == "Rosalía"
+        assert str(ID3(str(dest / "02 B.mp3"))["TPE2"]) == "Rosalía"
+
+    def test_mixed_artists_fall_back_to_album_artist(self, tmp_path):
+        input_dir = tmp_path / "input"
+        input_dir.mkdir()
+        output_dir = tmp_path / "output"
+        output_dir.mkdir()
+
+        part = _make_part(
+            input_dir / f"{PLAYLIST_ID}.zip",
+            ["01 A.mp3", "02 B.mp3"],
+            None,
+            artists=["Daft Punk", "Justice"],
+        )
+        process_group(
+            PLAYLIST_ID, [part],
+            spotify=_make_spotify(),
+            output_dir=output_dir,
+            album_artist="Various Artists",
+            delete_zips=False,
+        )
+        dest = output_dir / PLAYLIST_NAME
+        assert str(ID3(str(dest / "01 A.mp3"))["TPE2"]) == "Various Artists"
+        assert str(ID3(str(dest / "02 B.mp3"))["TPE2"]) == "Various Artists"
 
     def test_track_numbers_across_two_parts(self, tmp_path):
         input_dir = tmp_path / "input"

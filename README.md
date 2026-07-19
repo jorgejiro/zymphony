@@ -111,7 +111,7 @@ Open the printed URL in your browser, authorize, and the token is saved.
 | `STABLE_MINUTES` | `5` | Minutes a file must be unchanged before processing |
 | `PART_SIZE_THRESHOLD_MB` | `1000` | Size threshold (MB) separating full parts from the final part |
 | `MIN_TOTAL_SIZE_MB` | `100` | Minimum total group size before considering it |
-| `ALBUM_ARTIST` | `Various Artists` | Value written to the `albumartist` tag |
+| `ALBUM_ARTIST` | `Various Artists` | Value written to the `albumartist` tag, unless every track shares the same artist (then that artist is kept) |
 | `DELETE_ZIPS_AFTER` | `true` | Delete source ZIPs after successful processing |
 | `LOG_LEVEL` | `INFO` | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 | `INPUT_DIR` | `/input` | Directory to watch for ZIP files |

@@ -21,7 +21,13 @@ from mutagen.id3 import (
 )
 
 from zymphony.naming import ZipPart
-from zymphony.tagging import apply_tags, collect_mp3s, extract_parts, save_cover
+from zymphony.tagging import (
+    apply_tags,
+    collect_mp3s,
+    extract_parts,
+    resolve_album_artist,
+    save_cover,
+)
 
 PLAYLIST_ID = "7EAqBCOVkDZcbccjxZmgjp"
 
@@ -181,6 +187,58 @@ class TestApplyTagsUntouchedFields:
         mp3.write_bytes(b"\xff\xfb\x90\x00" * 10)
         apply_tags(mp3, album="Y", album_artist="VA", track_number=2, total_tracks=5)
         assert str(_read_tags(mp3)["TALB"]) == "Y"
+
+
+# ---------------------------------------------------------------------------
+# resolve_album_artist
+# ---------------------------------------------------------------------------
+
+
+class TestResolveAlbumArtist:
+    def test_all_same_artist_uses_it(self, tmp_path):
+        mp3s = [
+            _make_mp3(tmp_path / f"{i}.mp3", artist=TPE1(encoding=3, text="Bad Bunny"))
+            for i in range(3)
+        ]
+        assert resolve_album_artist(mp3s, "Various Artists") == "Bad Bunny"
+
+    def test_single_track_uses_its_artist(self, tmp_path):
+        mp3 = _make_mp3(tmp_path / "t.mp3", artist=TPE1(encoding=3, text="Rosalía"))
+        assert resolve_album_artist([mp3], "Various Artists") == "Rosalía"
+
+    def test_differing_artists_use_default(self, tmp_path):
+        mp3s = [
+            _make_mp3(tmp_path / "a.mp3", artist=TPE1(encoding=3, text="Daft Punk")),
+            _make_mp3(tmp_path / "b.mp3", artist=TPE1(encoding=3, text="Justice")),
+        ]
+        assert resolve_album_artist(mp3s, "Various Artists") == "Various Artists"
+
+    def test_case_and_whitespace_insensitive_match(self, tmp_path):
+        mp3s = [
+            _make_mp3(tmp_path / "a.mp3", artist=TPE1(encoding=3, text="Daft Punk")),
+            _make_mp3(tmp_path / "b.mp3", artist=TPE1(encoding=3, text="  daft punk ")),
+        ]
+        # Matches despite case/whitespace; keeps the first track's spelling.
+        assert resolve_album_artist(mp3s, "Various Artists") == "Daft Punk"
+
+    def test_missing_artist_on_one_track_uses_default(self, tmp_path):
+        mp3s = [
+            _make_mp3(tmp_path / "a.mp3", artist=TPE1(encoding=3, text="Daft Punk")),
+            _make_mp3(tmp_path / "b.mp3"),  # no TPE1
+        ]
+        assert resolve_album_artist(mp3s, "Various Artists") == "Various Artists"
+
+    def test_blank_artist_uses_default(self, tmp_path):
+        mp3s = [_make_mp3(tmp_path / "a.mp3", artist=TPE1(encoding=3, text="   "))]
+        assert resolve_album_artist(mp3s, "Various Artists") == "Various Artists"
+
+    def test_empty_list_uses_default(self):
+        assert resolve_album_artist([], "Various Artists") == "Various Artists"
+
+    def test_file_without_id3_header_uses_default(self, tmp_path):
+        bare = tmp_path / "bare.mp3"
+        bare.write_bytes(b"\xff\xfb\x90\x00" * 10)
+        assert resolve_album_artist([bare], "Various Artists") == "Various Artists"
 
 
 # ---------------------------------------------------------------------------
