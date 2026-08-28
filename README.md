@@ -1,19 +1,93 @@
 # Zymphony
 
-Docker service that watches a directory for Spotify playlist ZIPs and
-automatically converts them into well-tagged music compilations ready for
-[Navidrome](https://www.navidrome.org/).
+Self-hosted Docker service that turns the music ZIPs you get from
+[**@deezload2bot**](https://t.me/deezload2bot) on Telegram — playlists, albums,
+compilations — into clean, correctly named and properly tagged albums, ready
+for [Navidrome](https://www.navidrome.org/) or any other music server.
 
-**What it does for each playlist:**
+Published on Docker Hub as
+[`jorgejiro/zymphony`](https://hub.docker.com/r/jorgejiro/zymphony)
+(`linux/amd64` + `linux/arm64`).
+
+Everything happens **locally**, on your own machine or NAS: Zymphony watches a
+folder, processes the ZIPs it finds there and writes the result into your music
+library. Your files are never uploaded anywhere. The only outbound traffic is a
+read-only lookup against the Spotify Web API to fetch the playlist's real name
+and cover art.
+
+**What it does for each download:**
 
 1. Detects when all ZIP parts have finished downloading (size + stability heuristic).
 2. Fetches the playlist name and cover art from the Spotify API (with fallbacks
    for editorial/regional playlists — see [Playlist metadata](#playlist-metadata--editorial-playlists)).
 3. Extracts all ZIPs, tags every MP3 (`album`, `albumartist`, `tracknumber`, `compilation`)
    and writes `cover.jpg` to the output folder.
-4. Moves the result to your music library and deletes the source ZIPs.
+4. Renames the folder after the real playlist title (sanitized for the filesystem),
+   moves the result to your music library and deletes the source ZIPs.
 5. Optionally sends a [Discord notification](#discord-notifications-optional) on
    success or failure.
+
+---
+
+## Where the ZIPs come from: @deezload2bot
+
+Zymphony is the **post-processing half of a two-step workflow**. It does not
+download anything itself — the download is done by
+[@deezload2bot](https://t.me/deezload2bot), a Telegram bot that takes a Spotify
+(or Deezer) link and sends back the music as ZIP files.
+
+### The workflow end to end
+
+1. **Send the link to the bot.** In Telegram, open
+   [@deezload2bot](https://t.me/deezload2bot) and send it the share link of the
+   Spotify playlist or album you want, e.g.
+   `https://open.spotify.com/playlist/7EAqBCOVkDZcbccjxZmgjp`.
+2. **The bot replies with one or more ZIP files.** The archive is named after
+   the **Spotify ID** of what you asked for. Large playlists are split into
+   parts of roughly 1 GB each, numbered with a `NN. ` prefix:
+
+   ```
+   7EAqBCOVkDZcbccjxZmgjp.zip           ← fits in a single archive
+   00. 7EAqBCOVkDZcbccjxZmgjp.zip       ← first part of a split download
+   01. 7EAqBCOVkDZcbccjxZmgjp.zip       ← …middle parts, ~1 GB each
+   02. 7EAqBCOVkDZcbccjxZmgjp.zip       ← last part, smaller than the rest
+   ```
+
+3. **Save the ZIPs into the watched folder.** Drop them into whatever directory
+   you mapped to `/input` (e.g. `/volume1/downloads` on a Synology NAS). Point
+   your Telegram client's download folder there, or copy the files over — either
+   way works, Zymphony just looks at the directory.
+4. **Zymphony takes it from here.** On its next scan it groups the parts,
+   waits until they are complete and stable, and produces a finished album in
+   your music library.
+
+### Why post-processing is needed
+
+The ZIPs the bot produces are raw dumps: the folder is named after an opaque
+22-character Spotify ID, there is no cover art on disk, and each MP3 carries
+whatever album/track metadata came from its **original release**. Import that
+straight into Navidrome and a 60-track playlist explodes into 60 one-track
+albums with no artwork and meaningless names.
+
+Zymphony fixes exactly that, without you touching a single file:
+
+| Problem in the raw ZIP | What Zymphony does |
+|---|---|
+| Folder named `7EAqBCOVkDZcbccjxZmgjp` | Renames it to the real playlist title from Spotify, sanitized for the filesystem |
+| Playlist split across several ZIPs | Groups the parts by ID, waits for all of them and merges them into one album |
+| No cover art | Downloads the highest-resolution playlist cover, saves it as `cover.jpg` **and** embeds it in every MP3 (`APIC`) |
+| Every track has its own `album` tag | Rewrites `album` to the playlist name so the tracks group as one release |
+| Tracks scatter as separate albums | Sets `compilation` (`TCMP=1`) and `albumartist` (`Various Artists`, or the shared artist if all tracks have the same one) |
+| Track numbers from the original releases | Renumbers `tracknumber` sequentially 1..N, following part order (`NN`) and then filename order |
+| ZIPs pile up in the downloads folder | Deletes the source ZIPs once the album has been written successfully |
+
+The result is a single, coherent album entry in Navidrome, with artwork and the
+tracks in the right order.
+
+> **Note on IDs:** Zymphony identifies a download by the 22-character **Spotify
+> playlist ID** in the filename (bare, with an `NN. ` prefix, or as a full
+> `open.spotify.com/playlist/…` URL or `spotify:playlist:…` URI). Files whose
+> name does not contain such an ID are ignored and left untouched.
 
 ---
 
@@ -153,10 +227,11 @@ though their authenticated Web API endpoint returns `404`:
 
 ### Re-downloading a playlist
 
-If a playlist is exported and dropped into `/input` again, Zymphony **replaces**
-the existing output folder with the freshly processed content instead of
-skipping it. This lets you refresh a compilation after adding tracks to the
-Spotify playlist — just re-export and drop the new ZIPs in.
+If you ask [@deezload2bot](https://t.me/deezload2bot) for the same playlist
+again and drop the new ZIPs into `/input`, Zymphony **replaces** the existing
+output folder with the freshly processed content instead of skipping it. This
+lets you refresh a compilation after adding tracks to the Spotify playlist —
+just request it from the bot again and drop the new ZIPs in.
 
 ---
 
@@ -178,7 +253,7 @@ can read them.
 ### 2. Create the required folders
 
 ```bash
-# Folder where your download tool drops ZIP files
+# Folder where you save the ZIPs sent by @deezload2bot
 mkdir -p /volume1/downloads
 
 # Navidrome library root (skip if it already exists)
@@ -192,7 +267,7 @@ Suggested folder structure:
 
 ```
 /volume1/
-├── downloads/              → /input   (source ZIPs)
+├── downloads/              → /input   (ZIPs from @deezload2bot)
 ├── music/                  → /output  (Navidrome library root)
 └── docker/
     └── zymphony/
@@ -311,7 +386,10 @@ Check `LOG_LEVEL=DEBUG` for detail. Common causes:
 - The ZIPs were not yet stable for `STABLE_MINUTES` — wait or lower the value.
 - The total size is below `MIN_TOTAL_SIZE_MB` — lower the threshold or verify
   the ZIPs are correct.
-- The filename does not contain a 22-character Spotify playlist ID.
+- The filename does not contain a 22-character Spotify playlist ID. Keep the
+  names exactly as @deezload2bot sends them (`00. PLAYLISTID.zip`); renaming
+  them, or letting Telegram append a ` (1)` suffix to a duplicate download,
+  makes the file unrecognizable.
 
 **`SpotifyException: No token` / auth errors.**
 The refresh token is missing or expired. Re-run `zymphony auth` and copy the

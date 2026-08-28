@@ -6,15 +6,31 @@ pregunta antes de continuar.
 
 ## Qué es este proyecto
 
-Servicio en contenedor Docker que vigila periódicamente un directorio de
-descargas, detecta ficheros ZIP de música exportados desde playlists de
-Spotify, los procesa (descomprime, edita metadatos como recopilatorio,
-descarga nombre y portada de la playlist vía API de Spotify) y deposita el
-resultado en un directorio de música servido por Navidrome.
+**Zymphony** (publicado en Docker Hub como `jorgejiro/zymphony`) es un servicio
+en contenedor Docker que vigila periódicamente un directorio de descargas,
+detecta los ficheros ZIP de música descargados con el bot de Telegram
+**@deezload2bot** (<https://t.me/deezload2bot>) —playlists, álbumes,
+recopilatorios— y los procesa **en local**: descomprime, renombra la carpeta con
+el título real de la playlist, descarga la portada y limpia y unifica los
+metadatos de cada canción (álbum, albumartist, recopilatorio, numeración
+correlativa, portada embebida). El resultado se deposita en un directorio de
+música servido por Navidrome.
+
+Origen de los ficheros de entrada: el usuario envía al bot el enlace de la
+playlist de Spotify y el bot devuelve uno o varios ZIP nombrados con el ID de
+Spotify (troceados en partes de ~1 GB por el límite de tamaño de Telegram, con
+prefijo `NN. `). Zymphony **no descarga música**: es el post-procesado de esos
+ZIP. La única llamada externa que hace es de solo lectura a la Web API de
+Spotify para obtener nombre y portada de la playlist.
+
+Los MP3 que salen del ZIP traen los metadatos de su lanzamiento original, por lo
+que sin este post-procesado Navidrome mostraría una playlist de N pistas como N
+álbumes de una pista, sin portada y con un nombre de carpeta opaco (el ID).
 
 Despliegue objetivo: **Synology DS920+** (x86-64, Intel Celeron J4125) con
-Docker / Container Manager. Publicación futura en Docker Hub, idealmente
-multi-arch (`linux/amd64` + `linux/arm64`).
+Docker / Container Manager. La imagen se publica en Docker Hub como
+[`jorgejiro/zymphony`](https://hub.docker.com/r/jorgejiro/zymphony), multi-arch
+(`linux/amd64` + `linux/arm64`).
 
 ## Stack y decisiones cerradas
 

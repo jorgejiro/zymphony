@@ -6,9 +6,44 @@ conviene cerrar durante la implementación.
 
 ## 1. Objetivo
 
-Automatizar la conversión de exportaciones ZIP de playlists de Spotify en
-álbumes recopilatorios bien etiquetados, listos para Navidrome, sin
-intervención manual una vez configurado.
+Automatizar la conversión de los ZIP de música descargados con el bot de
+Telegram **@deezload2bot** (playlists, álbumes, recopilatorios) en álbumes bien
+nombrados y correctamente etiquetados, listos para Navidrome, sin intervención
+manual una vez configurado.
+
+Todo el procesado es **local**: Zymphony no descarga música ni sube ficheros a
+ningún sitio. La única llamada externa es una consulta de solo lectura a la Web
+API de Spotify para obtener el nombre real de la playlist y su portada.
+
+## 1.1 Origen de los ficheros de entrada (@deezload2bot)
+
+Zymphony es la **segunda mitad** de un flujo de dos pasos. La descarga la hace
+el usuario con el bot de Telegram <https://t.me/deezload2bot>:
+
+1. El usuario envía al bot el enlace de la playlist o álbum de Spotify
+   (`https://open.spotify.com/playlist/7EAqBCOVkDZcbccjxZmgjp`).
+2. El bot responde con uno o varios ZIP nombrados con el **ID de Spotify** de lo
+   solicitado. Si el contenido no cabe en un solo archivo, se trocea en partes
+   de ~1 GB con prefijo numérico (`00. `, `01. `, …).
+3. El usuario guarda esos ZIP en el directorio vigilado (`/input`), bien
+   apuntando ahí la carpeta de descargas de Telegram, bien copiándolos.
+4. Zymphony los agrupa, espera a que el grupo esté completo y estable, y produce
+   el álbum final en `/output`.
+
+Esto explica varias decisiones del diseño y **no debe romperse**:
+
+- El nombre del ZIP es la única fuente del ID de playlist: por eso el parser
+  tolera ID pelado, prefijo `NN. `, URL y URI, y por eso los ficheros sin un ID
+  de 22 caracteres se ignoran en lugar de tratarse como error.
+- El troceado en partes de ~1 GB lo impone Telegram (límite de tamaño de
+  fichero), no Spotify: de ahí la heurística de completitud de la sección 5.
+- Los MP3 vienen con los metadatos de su **lanzamiento original** (álbum, número
+  de pista y portada de cada single/disco), no de la playlist. Sin
+  post-procesado, Navidrome muestra una playlist de 60 pistas como 60 álbumes de
+  una pista. El trabajo de `tagging` (sección 6) consiste precisamente en
+  unificarlos como un único recopilatorio.
+- La carpeta que sale del ZIP lleva el ID opaco por nombre; renombrarla con el
+  título real de la playlist es parte del valor del servicio.
 
 ## 2. Flujo de alto nivel
 
