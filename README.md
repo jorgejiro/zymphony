@@ -440,3 +440,7 @@ export CONFIG_DIR=./local-config
 mkdir -p ./local-config
 zymphony auth
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
