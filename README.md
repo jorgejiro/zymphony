@@ -53,6 +53,12 @@ download anything itself — the download is done by
    02. 7EAqBCOVkDZcbccjxZmgjp.zip       ← last part, smaller than the rest
    ```
 
+   If the bot also sends `MP3_128-missed-02. 7EAqBCOVkDZcbccjxZmgjp.zip`,
+   save it alongside the regular parts **before processing starts**. Zymphony
+   appends its tracks after the main tracks because their numbering can restart.
+   A supplement alone never replaces an album. If it arrives late, provide
+   the complete set again. Conflicting MP3 filenames stop processing and keep the ZIPs.
+
 3. **Save the ZIPs into the watched folder.** Drop them into whatever directory
    you mapped to `/input` (e.g. `/volume1/downloads` on a Synology NAS). Point
    your Telegram client's download folder there, or copy the files over — either
@@ -345,7 +351,7 @@ The image is published to Docker Hub as
 multi-arch manifest (`linux/amd64` + `linux/arm64`):
 
 - `jorgejiro/zymphony:latest` — always the newest release.
-- `jorgejiro/zymphony:<version>` — pin a specific release (e.g. `0.2.1`).
+- `jorgejiro/zymphony:<version>` — pin a specific release (e.g. `0.3.0`).
 
 Pinning a version is recommended for a NAS deployment so an update is a
 deliberate change. To upgrade, bump the tag (or `docker compose pull` on
@@ -371,7 +377,7 @@ docker buildx create --use --name multiarch --driver docker-container
 # Keep the version in sync with `version` in pyproject.toml.
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  -t jorgejiro/zymphony:0.2.1 \
+  -t jorgejiro/zymphony:0.3.0 \
   -t jorgejiro/zymphony:latest \
   --push \
   .

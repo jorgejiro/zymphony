@@ -18,15 +18,19 @@ from zymphony.naming import ZipPart
 log = logging.getLogger(__name__)
 
 
+def _part_dir(dest_dir: Path, part: ZipPart) -> Path:
+    prefix = "missed-" if part.supplemental else ""
+    return dest_dir / f"{prefix}{part.part_index or 0:03d}"
+
+
 def extract_parts(parts: list[ZipPart], dest_dir: Path) -> None:
     """Extract each ZIP part into a numbered subdirectory of *dest_dir*.
 
-    Each part is extracted to ``dest_dir/<NNN>/`` so that files from
+    Supplements use a separate ``missed-<NNN>`` directory so that files from
     different parts never collide, even if they share a filename.
     """
     for part in parts:
-        idx = part.part_index if part.part_index is not None else 0
-        sub = dest_dir / f"{idx:03d}"
+        sub = _part_dir(dest_dir, part)
         sub.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(part.path) as zf:
             zf.extractall(sub)
@@ -36,15 +40,16 @@ def extract_parts(parts: list[ZipPart], dest_dir: Path) -> None:
 def collect_mp3s(dest_dir: Path, parts: list[ZipPart]) -> list[Path]:
     """Return MP3 paths from *dest_dir* in correct playback order.
 
-    Order: ascending part index, then case-insensitive alphabetical
-    by filename within each part.  ``parts`` must already be sorted
+    Order: primary parts before supplements, then ascending part index. Sort alphabetically
+    by filename (case-insensitive) within each part.  ``parts`` must already be sorted
     (as returned by :func:`~zymphony.naming.group_zips`).
     """
     mp3s: list[Path] = []
     for part in parts:
-        idx = part.part_index if part.part_index is not None else 0
-        sub = dest_dir / f"{idx:03d}"
+        sub = _part_dir(dest_dir, part)
         part_mp3s = sorted(sub.rglob("*.mp3"), key=lambda p: p.name.lower())
+        if part.supplemental and not part_mp3s:
+            raise RuntimeError(f"No MP3 files in supplement {part.path.name}")
         mp3s.extend(part_mp3s)
     return mp3s
 

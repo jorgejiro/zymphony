@@ -401,3 +401,64 @@ class TestProcessGroupEdgeCases:
             delete_zips=False,
         )
         assert (output_dir / "Rock_ _Best of_ 2024").is_dir()
+
+
+def test_missed_archive_shares_index_but_not_track_numbers(tmp_path):
+    from zymphony.naming import group_zips
+    from zymphony.scanner import Readiness, scan_input_dir
+
+    pid = "1y4o8boIx87OfOWQiBR0Cb"
+    missed = tmp_path / f"MP3_128-missed-02. {pid}.zip"
+    _make_mp3_in_zip(missed, ["02. Other.mp3"])
+
+    def scan(stable=0):
+        return scan_input_dir(
+            tmp_path, part_size_threshold_bytes=1500, min_total_size_bytes=0, stable_seconds=stable
+        )
+
+    assert scan() == {pid: Readiness.INCOMPLETE}
+    for index in range(3):
+        tracks = [f"0{index}. Song.mp3"]
+        if index < 2:
+            tracks.append(f"0{index}. Extra.mp3")
+        _make_mp3_in_zip(tmp_path / f"{index:02}. {pid}.zip", tracks)
+    assert scan(300)[pid] is Readiness.UNSTABLE
+    assert scan()[pid] is Readiness.READY
+    parts = group_zips(tmp_path.iterdir())[pid]
+    result = process_group(
+        pid,
+        parts,
+        spotify=_make_spotify(),
+        output_dir=tmp_path,
+        album_artist="Various Artists",
+        delete_zips=True,
+    )
+    album = tmp_path / PLAYLIST_NAME
+    assert result.track_count == len(list(album.glob("*.mp3"))) == 6
+    assert str(ID3(album / "02. Song.mp3")["TRCK"]) == "5/6"
+    assert str(ID3(album / "02. Other.mp3")["TRCK"]) == "6/6"
+    assert not list(tmp_path.glob("*.zip"))
+
+
+def test_bad_missed_archive_preserves_sources_and_previous_album(tmp_path):
+    from zymphony.naming import group_zips
+
+    primary = tmp_path / f"{PLAYLIST_ID}.zip"
+    _make_mp3_in_zip(primary, ["01. Original.mp3"])
+    missed = tmp_path / f"MP3_128-missed-00. {PLAYLIST_ID}.zip"
+    missed.write_bytes(b"partial")
+    album = tmp_path / PLAYLIST_NAME
+    album.mkdir()
+    previous = album / "previous.mp3"
+    previous.write_bytes(b"previous")
+    with pytest.raises(zipfile.BadZipFile):
+        process_group(
+            PLAYLIST_ID,
+            group_zips(tmp_path.iterdir())[PLAYLIST_ID],
+            spotify=_make_spotify(),
+            output_dir=tmp_path,
+            album_artist="Various Artists",
+            delete_zips=True,
+        )
+    assert primary.exists() and missed.exists()
+    assert previous.read_bytes() == b"previous"

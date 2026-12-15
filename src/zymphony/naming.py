@@ -16,6 +16,8 @@ _URL_RE = re.compile(
 # Used with re.fullmatch so the entire stem must be consumed.
 _STEM_RE = re.compile(rf"(?:(\d+)\.\s+)?({_SPOTIFY_ID_PAT})")
 
+_MISSED_RE = re.compile(rf"MP3_128-missed-(\d+)\.\s+({_SPOTIFY_ID_PAT})")
+
 # Characters forbidden in FAT32 / NTFS / common Linux FS folder names.
 _UNSAFE_CHARS_RE = re.compile(r'[\\/:*?"<>|]')
 
@@ -26,6 +28,7 @@ class ZipPart:
     playlist_id: str
     # None = single-file playlist (no numeric prefix present)
     part_index: int | None
+    supplemental: bool = False
 
 
 def extract_playlist_id(text: str) -> tuple[str | None, int | None]:
@@ -34,6 +37,7 @@ def extract_playlist_id(text: str) -> tuple[str | None, int | None]:
     Accepted formats:
     - ``7EAqBCOVkDZcbccjxZmgjp`` or ``7EAqBCOVkDZcbccjxZmgjp.zip``
     - ``00. 7EAqBCOVkDZcbccjxZmgjp.zip``
+    - ``MP3_128-missed-02. 7EAqBCOVkDZcbccjxZmgjp.zip``
     - ``https://open.spotify.com/playlist/7EAqBCOVkDZcbccjxZmgjp[?...]``
     - ``spotify:playlist:7EAqBCOVkDZcbccjxZmgjp``
     """
@@ -46,7 +50,7 @@ def extract_playlist_id(text: str) -> tuple[str | None, int | None]:
         return m.group(1), None
 
     # Bare ID or "NN. ID" — the entire stem must match (fullmatch).
-    m = _STEM_RE.fullmatch(stem.strip())
+    m = _STEM_RE.fullmatch(stem.strip()) or _MISSED_RE.fullmatch(stem.strip())
     if m:
         part_index = int(m.group(1)) if m.group(1) is not None else None
         return m.group(2), part_index
@@ -58,7 +62,7 @@ def group_zips(paths: Iterable[Path]) -> dict[str, list[ZipPart]]:
     """Group .zip files by playlist ID.
 
     Returns a dict mapping ``playlist_id -> [ZipPart, ...]`` where each list
-    is sorted ascending by ``part_index`` (``None`` sorts as 0).
+    puts supplements last, sorting each set by ``part_index`` (``None`` sorts as 0).
     Files whose names cannot be parsed are silently skipped.
     """
     groups: dict[str, list[ZipPart]] = {}
@@ -69,11 +73,16 @@ def group_zips(paths: Iterable[Path]) -> dict[str, list[ZipPart]]:
         if playlist_id is None:
             continue
         groups.setdefault(playlist_id, []).append(
-            ZipPart(path=path, playlist_id=playlist_id, part_index=part_index)
+            ZipPart(
+                path=path,
+                playlist_id=playlist_id,
+                part_index=part_index,
+                supplemental=bool(_MISSED_RE.fullmatch(path.stem.strip())),
+            )
         )
 
     for parts in groups.values():
-        parts.sort(key=lambda p: p.part_index if p.part_index is not None else 0)
+        parts.sort(key=lambda p: (p.supplemental, p.part_index or 0))
 
     return groups
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event
 
 from zymphony.config import load_config
+from zymphony.naming import group_zips
 from zymphony.notifications import Notifier, make_notifier
 from zymphony.pipeline import process_group
 from zymphony.scanner import Readiness, scan_input_dir
@@ -55,8 +56,10 @@ def _scan_cycle(
 ) -> None:
     log.debug("Starting scan cycle.")
     try:
+        groups = group_zips(p for p in input_dir.iterdir() if p.is_file())
         verdicts = scan_input_dir(
             input_dir,
+            groups=groups,
             part_size_threshold_bytes=config.part_size_threshold_mb * 1024 * 1024,
             min_total_size_bytes=config.min_total_size_mb * 1024 * 1024,
             stable_seconds=config.stable_minutes * 60,
@@ -64,10 +67,6 @@ def _scan_cycle(
     except OSError as exc:
         log.error("Cannot scan input directory %s: %s", input_dir, exc)
         return
-
-    from zymphony.naming import group_zips
-
-    groups = group_zips(p for p in input_dir.iterdir() if p.is_file())
 
     ready_count = sum(1 for v in verdicts.values() if v is Readiness.READY)
     if ready_count:

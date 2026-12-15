@@ -47,6 +47,13 @@ def evaluate_group(
         if (now - stats.mtime) < stable_seconds:
             return Readiness.UNSTABLE
 
+    # Supplements count toward size and stability, but do not extend the primary sequence.
+    primary = [(p, s) for p, s in zip(parts, part_stats, strict=True) if not p.supplemental]
+    if not primary:
+        return Readiness.INCOMPLETE
+    parts = [p for p, _ in primary]
+    part_stats = [s for _, s in primary]
+
     # A single file with no numeric prefix is an explicit single-file export.
     if len(parts) == 1 and parts[0].part_index is None:
         return Readiness.READY
@@ -77,10 +84,12 @@ def scan_input_dir(
     part_size_threshold_bytes: int,
     min_total_size_bytes: int,
     stable_seconds: float,
+    groups: dict[str, list[ZipPart]] | None = None,
 ) -> dict[str, Readiness]:
     """Return a readiness verdict for every playlist group found in *input_dir*."""
     now = time.time()
-    groups = group_zips(p for p in input_dir.iterdir() if p.is_file())
+    if groups is None:
+        groups = group_zips(p for p in input_dir.iterdir() if p.is_file())
     result: dict[str, Readiness] = {}
     for playlist_id, parts in groups.items():
         stats = [PartStats(size=p.path.stat().st_size, mtime=p.path.stat().st_mtime) for p in parts]
